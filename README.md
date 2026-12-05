@@ -1,4 +1,4 @@
-[![landroid_cloud](https://img.shields.io/github/release/mtrab/landroid_cloud/all.svg?style=plastic&label=Current%20release)](https://github.com/mtrab/landroid_cloud) [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=plastic)](https://github.com/hacs/integration) [![downloads](https://img.shields.io/github/downloads/mtrab/landroid_cloud/total?style=plastic&label=Total%20downloads)](https://github.com/mtrab/landroid_cloud)
+[![landroid_cloud](https://img.shields.io/github/release/mtrab/landroid_cloud/all.svg?style=plastic&label=Current%20release)](https://github.com/mtrab/landroid_cloud) [![Listed in the Home Assistant Marketplace](https://img.shields.io/badge/Marketplace-Listed-41BDF5.svg?style=plastic)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MTrab&repository=landroid_cloud&category=integration) [![downloads](https://img.shields.io/github/downloads/mtrab/landroid_cloud/total?style=plastic&label=Total%20downloads)](https://github.com/mtrab/landroid_cloud)
 
 <a href="https://www.buymeacoffee.com/mtrab" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: 41px !important;width: 174px !important;box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;-webkit-box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;" ></a>
 
@@ -14,14 +14,15 @@ This is a Home Assistant integration for cloud-connected Landroid mowers.
 
 ## Installation
 
-### HACS
+### Marketplace
 
-- Ensure that HACS is installed.
-- Search for `Landroid Cloud` and install it, or use the button below.
-- Restart Home Assistant.
+Requires Home Assistant 2026.11 or later.
+
+- Open **Settings > Marketplace** and search for **Landroid Cloud**, or use the button below.
+- Install the integration and restart Home Assistant.
 - Go to Integrations and add `Landroid Cloud`.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MTrab&repository=landroid_cloud)
+[![Open Landroid Cloud in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MTrab&repository=landroid_cloud&category=integration)
 
 ### Manual installation
 
