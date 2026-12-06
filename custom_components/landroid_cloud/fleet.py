@@ -160,9 +160,6 @@ class KressFleetCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self,
         serial_number: str,
         command: FleetCommand,
-        *,
-        border: bool | None = None,
-        zones: list[int] | None = None,
     ) -> None:
         """Execute a Fleet task and refresh mower data after confirmation."""
         product = ((self.data or {}).get(serial_number) or {}).get("product_item") or {}
@@ -177,8 +174,6 @@ class KressFleetCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 await self.client.execute_command(
                     product_id,
                     command,
-                    border=border,
-                    zones=zones,
                     timeout=self.command_timeout,
                 )
         except (

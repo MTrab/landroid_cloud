@@ -286,20 +286,6 @@
           "description": "Brug denne hvis den valgte dag har mere end én eksklusionspost, og du skal vælge den rigtige via starttid."
         }
       }
-    },
-    "fleet_start_mowing": {
-      "name": "Start Fleet-klipning",
-      "description": "Start en Kress Fleet-klipper med valgfri kantklipning eller valgte zoner.",
-      "fields": {
-        "border": {
-          "name": "Klip kanten",
-          "description": "Om klipperen skal klippe kanten af plænen."
-        },
-        "zones": {
-          "name": "Zoner",
-          "description": "Id’er for de Fleet-zoner, der skal klippes."
-        }
-      }
     }
   },
   "device_automation": {
@@ -596,9 +582,6 @@
     },
     "fleet_command_unconfirmed": {
       "message": "Kress Fleet kunne ikke bekræfte kommandoen. Tjek klipperen, før du prøver igen."
-    },
-    "fleet_mower_required": {
-      "message": "Vælg en Kress Fleet-klipper til denne handling."
     }
   }
 }

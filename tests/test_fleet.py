@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     HomeAssistantError,
-    ServiceValidationError,
 )
 from pyworxcloud.exceptions import ForbiddenError, MowerListForbiddenError
 from pyworxcloud.kress_fleet import FleetCommand, FleetTaskBusy
@@ -31,8 +30,6 @@ from custom_components.landroid_cloud.fleet import (
     FleetStopButton,
     KressFleetCoordinator,
 )
-
-from custom_components.landroid_cloud.lawn_mower import _async_fleet_start_mowing
 
 SERIAL = "01234567890123456789"
 
@@ -227,8 +224,8 @@ def test_fleet_entities_reuse_legacy_ids_and_expose_supported_controls():
 
 
 @pytest.mark.asyncio
-async def test_fleet_entities_send_supported_commands_and_options():
-    """Native actions, the stop button and the Fleet service use the same client."""
+async def test_fleet_entities_send_supported_commands():
+    """Native actions and the stop button use the same client."""
     send = AsyncMock()
     coordinator = SimpleNamespace(async_send_command=send)
     mower = FleetMowerEntity(coordinator, SERIAL)
@@ -236,17 +233,11 @@ async def test_fleet_entities_send_supported_commands_and_options():
     await mower.async_start_mowing()
     await mower.async_dock()
     await stop.async_press()
-    await _async_fleet_start_mowing(
-        mower, SimpleNamespace(data={"border": True, "zones": [1, 8]})
-    )
     assert send.await_args_list == [
         ((SERIAL, FleetCommand.START), {}),
         ((SERIAL, FleetCommand.HOME), {}),
         ((SERIAL, FleetCommand.STOP), {}),
-        ((SERIAL, FleetCommand.START), {"border": True, "zones": [1, 8]}),
     ]
-    with pytest.raises(ServiceValidationError):
-        await _async_fleet_start_mowing(object(), SimpleNamespace(data={}))
 
 
 @pytest.mark.parametrize(
@@ -283,6 +274,6 @@ async def test_fleet_command_refreshes_only_on_success(error, translation_key, r
         assert raised.value.translation_key == translation_key
         coordinator.async_request_refresh.assert_not_awaited()
     coordinator.client.execute_command.assert_awaited_once_with(
-        "fixture-product", FleetCommand.HOME, border=None, zones=None, timeout=30.0
+        "fixture-product", FleetCommand.HOME, timeout=30.0
     )
     assert coordinator.config_entry.async_start_reauth.call_count == int(reauth)

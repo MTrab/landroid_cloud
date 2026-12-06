@@ -14,20 +14,9 @@ An existing Kress configuration that receives the [mower-list HTTP 403](https://
 
 Use the mower entity to **Start mowing** or **Dock**. Use **Stop mowing** to send the Fleet stop command. If an account was already authorized for reading, the first refused control command may prompt you to grant the additional permissions through reauthentication.
 
-For border cutting or selected zones, call `landroid_cloud.fleet_start_mowing`. For example:
+Home Assistant waits for Kress to confirm the task before refreshing the mower state. If a command times out, check the mower before retrying.
 
-```yaml
-action: landroid_cloud.fleet_start_mowing
-target:
-  entity_id: lawn_mower.my_mower
-data:
-  border: true
-  zones:
-    - 1
-    - 8
-```
-
-Omit either field to leave that option to the mower. Zone identifiers follow the Fleet scheduler rules. Home Assistant waits for Kress to confirm the task before refreshing the mower state. If a command times out, check the mower before retrying.
+The existing **Edge cut** button calls a dedicated edge-only command. Kress Connect documents border cutting as an option on a start task, so Fleet support for that button needs confirmation that it performs a border-only run. Fleet also takes zone IDs as part of a start task, whereas the existing zone selector changes a stored selection.
 
 ## API requests
 
@@ -41,4 +30,4 @@ Omit either field to leave that option to the mower. Zone identifiers follow the
 
 Maps, schedules, firmware updates and push updates are outside the current implementation.
 
-To test against hardware, authorize a Fleet account, compare the state and position with the Fleet app, then verify start, stop and dock. On a mower that supports them, check border cutting and selected zones separately. Verify that a migrated Kress entry keeps its existing entity IDs.
+To test against hardware, authorize a Fleet account, compare the state and position with the Fleet app, then verify start, stop and dock. Verify that a migrated Kress entry keeps its existing entity IDs.
