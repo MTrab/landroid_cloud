@@ -21,6 +21,7 @@ from pyworxcloud.exceptions import (
     TooManyRequestsError,
 )
 
+from .cloud import async_connect
 from .const import (
     CONF_CLOUD,
     DEFAULT_CLOUD,
@@ -66,12 +67,10 @@ async def _validate_input(user_input: dict[str, Any]) -> dict[str, Any]:
         user_input[CONF_CLOUD],
     )
 
-    try:
-        await cloud.authenticate()
-        connected = await cloud.connect()
-        if not connected:
-            return {"title": user_input[CONF_EMAIL], "device_count": 0}
+    if not await async_connect(cloud):
+        return {"title": user_input[CONF_EMAIL], "device_count": 0}
 
+    try:
         return {
             "title": f"{user_input[CONF_EMAIL]} ({user_input[CONF_CLOUD]})",
             "device_count": len(cloud.devices),

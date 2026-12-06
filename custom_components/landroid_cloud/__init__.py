@@ -23,6 +23,7 @@ from pyworxcloud.exceptions import (
     TooManyRequestsError,
 )
 
+from .cloud import async_connect
 from .const import (
     CloudProvider,
     CONF_CLOUD,
@@ -163,8 +164,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LandroidConfigEntry) -> 
     )
 
     try:
-        await cloud.authenticate()
-        connected = await cloud.connect()
+        connected = await async_connect(cloud)
     except AuthorizationError as err:
         raise ConfigEntryAuthFailed("Invalid credentials") from err
     except (RequestError, ForbiddenError, NotFoundError) as err:
@@ -182,7 +182,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: LandroidConfigEntry) -> 
         raise ConfigEntryNotReady("Unexpected API error") from err
 
     if not connected:
-        await cloud.disconnect()
         raise ConfigEntryNotReady("No mowers found for this account")
 
     coordinator = LandroidCloudCoordinator(hass, cloud)
