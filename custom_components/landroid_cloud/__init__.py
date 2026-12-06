@@ -5,12 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_TYPE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from pyworxcloud import WorxCloud
 from pyworxcloud.exceptions import (
@@ -40,33 +38,11 @@ from .const import (
 from .coordinator import LandroidCloudCoordinator
 from .fleet import FLEET_PLATFORMS, KressFleetCoordinator, async_setup_fleet
 from .models import LandroidRuntimeData
-from .shared_oauth import (
-    CONF_FLEET_OAUTH,
-    FLEET_OAUTH_SCHEMA,
-    async_register_shared_oauth,
-)
 
 LandroidConfigEntry = ConfigEntry[LandroidRuntimeData | KressFleetCoordinator]
 _LOGGER = logging.getLogger(__name__)
 _CONFIG_ENTRY_VERSION = 2
 _SUPPORTED_CLOUDS = {provider.value for provider in CloudProvider}
-
-
-CONFIG_SCHEMA = vol.Schema(
-    {
-        vol.Optional(DOMAIN): vol.Schema(
-            {vol.Optional(CONF_FLEET_OAUTH): FLEET_OAUTH_SCHEMA}
-        )
-    },
-    extra=vol.ALLOW_EXTRA,
-)
-
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the optional Kress Fleet shared OAuth client."""
-    if broker := config.get(DOMAIN, {}).get(CONF_FLEET_OAUTH):
-        async_register_shared_oauth(hass, broker)
-    return True
 
 
 def _normalize_cloud_provider(value: Any | None) -> str:

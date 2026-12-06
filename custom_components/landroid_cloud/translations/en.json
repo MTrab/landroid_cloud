@@ -12,7 +12,7 @@
       },
       "fleet_authorize": {
         "title": "Connect to Kress Fleet",
-        "description": "Continue to sign in and grant access at Kress. If you use your own OAuth client, add it under Application credentials first."
+        "description": "Add the OAuth client from the Kress developer portal under Application credentials in Home Assistant. Continue to sign in and grant access at Kress."
       },
       "fleet_account": {
         "title": "Kress Fleet account",
