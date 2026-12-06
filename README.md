@@ -63,7 +63,7 @@ Entities that can change mower settings go unavailable while the mower is offlin
 - Kress
 - LandXcape
 
-Kress Fleet support is tracked in [issue #1174](https://github.com/MTrab/landroid_cloud/issues/1174).
+Kress Fleet uses the official Kress Connect API. See [Fleet setup and supported features](docs/kress-fleet.md).
 
 ### Known limitations
 

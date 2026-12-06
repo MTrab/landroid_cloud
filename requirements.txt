@@ -4,5 +4,5 @@ pytest==9.2.0
 pytest-asyncio==1.5.0
 pytest-cov==7.1.0
 pip>=26.3,<26.4
-pyworxcloud==6.5.0
+pyworxcloud @ git+https://github.com/MTrab/pyworxcloud.git@cc73554a8b5dc8cbf83bd0d194225e4f1149c288
 ruff==0.17.6

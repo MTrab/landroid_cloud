@@ -3,11 +3,29 @@
     "step": {
       "user": {
         "title": "Forbind til cloud-tjenester",
-        "description": "Indtast dine cloud-oplysninger og vælg din cloud-udbyder.",
+        "description": "Vælg din cloududbyder. Indtast e-mail og adgangskode for Worx, Kress eller LandXcape. Kress Fleet logger ind hos Kress.",
         "data": {
           "email": "E-mail",
           "password": "Kodeord",
           "cloud": "Cloud-udbyder"
+        }
+      },
+      "fleet_authorize": {
+        "title": "Forbind til Kress Fleet",
+        "description": "Tilføj OAuth-klienten fra Kress’ udviklerportal under Applikationslegitimationsoplysninger i Home Assistant. Fortsæt for at logge ind og give adgang hos Kress."
+      },
+      "fleet_account": {
+        "title": "Kress Fleet-konto",
+        "description": "Indtast det numeriske bruger-id for din egen Kress Fleet-konto.",
+        "data": {
+          "fleet_user_id": "Kress-bruger-id"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log ind igen",
+        "description": "Indtast den nye adgangskode til kontoen.",
+        "data": {
+          "password": "Adgangskode"
         }
       }
     },
@@ -17,11 +35,14 @@
       "too_many_requests": "For mange forespørgsler mod API - Prøv igen om 24 timer",
       "api_error": "Cloud-API afviste forespørgslen",
       "timeout": "Forbindelsen fik timeout",
-      "unknown": "Ukendt fejl"
+      "unknown": "Ukendt fejl",
+      "fleet_access_denied": "Denne Kress-konto har ikke adgang til den valgte Fleet-bruger.",
+      "no_mowers": "Der blev ikke fundet aktiverede klippere for denne Kress-bruger."
     },
     "abort": {
       "already_exists": "Denne konto er allerede konfigureret",
-      "already_in_progress": "Konfigurationsflow er allerede i gang"
+      "already_in_progress": "Konfigurationsflow er allerede i gang",
+      "wrong_account": "Den valgte Kress Fleet-konto stemmer ikke overens med opsætningen."
     }
   },
   "selector": {
@@ -29,6 +50,7 @@
       "options": {
         "worx": "Worx",
         "kress": "Kress",
+        "kress_fleet": "Kress Fleet",
         "landxcape": "LandXcape"
       }
     },

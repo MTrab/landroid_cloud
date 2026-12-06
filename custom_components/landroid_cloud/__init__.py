@@ -16,6 +16,7 @@ from pyworxcloud.exceptions import (
     AuthorizationError,
     ForbiddenError,
     InternalServerError,
+    MowerListForbiddenError,
     NoConnectionError,
     NotFoundError,
     RequestError,
@@ -35,9 +36,10 @@ from .const import (
     STARTUP,
 )
 from .coordinator import LandroidCloudCoordinator
+from .fleet import FLEET_PLATFORMS, KressFleetCoordinator, async_setup_fleet
 from .models import LandroidRuntimeData
 
-LandroidConfigEntry = ConfigEntry[LandroidRuntimeData]
+LandroidConfigEntry = ConfigEntry[LandroidRuntimeData | KressFleetCoordinator]
 _LOGGER = logging.getLogger(__name__)
 _CONFIG_ENTRY_VERSION = 2
 _SUPPORTED_CLOUDS = {provider.value for provider in CloudProvider}
@@ -153,6 +155,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LandroidConfigEntry) -> 
     _LOGGER.info(STARTUP, integration.version)
 
     cloud_type = _entry_cloud_provider(entry)
+    if cloud_type == CloudProvider.KRESS_FLEET:
+        entry.runtime_data = await async_setup_fleet(hass, entry)
+        await hass.config_entries.async_forward_entry_setups(entry, FLEET_PLATFORMS)
+        return True
+
     cloud = WorxCloud(
         entry.data[CONF_EMAIL],
         entry.data[CONF_PASSWORD],
@@ -167,6 +174,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LandroidConfigEntry) -> 
         connected = await async_connect(cloud)
     except AuthorizationError as err:
         raise ConfigEntryAuthFailed("Invalid credentials") from err
+    except MowerListForbiddenError as err:
+        entry.async_start_reauth(hass, data={CONF_CLOUD: CloudProvider.KRESS_FLEET})
+        raise ConfigEntryAuthFailed("Kress Fleet authorization is required") from err
     except (RequestError, ForbiddenError, NotFoundError) as err:
         raise ConfigEntryNotReady("Cloud endpoint rejected setup request") from err
     except TooManyRequestsError as err:
@@ -198,6 +208,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LandroidConfigEntry) -> 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LandroidConfigEntry) -> bool:
     """Unload a config entry."""
+    if _entry_cloud_provider(entry) == CloudProvider.KRESS_FLEET:
+        return await hass.config_entries.async_unload_platforms(entry, FLEET_PLATFORMS)
+
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if not unload_ok:
         return False

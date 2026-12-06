@@ -17,6 +17,7 @@ from homeassistant.helpers import entity_platform
 
 from .commands import async_run_cloud_command
 from .entity import LandroidBaseEntity, device_location_attributes
+from .fleet import FleetMowerEntity, KressFleetCoordinator
 from .const import (
     MOWER_STATE_EDGECUT,
     MOWER_STATE_ESCAPED_DIGITAL_FENCE,
@@ -100,6 +101,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Landroid Cloud lawn mower entities."""
+    if isinstance(entry.runtime_data, KressFleetCoordinator):
+        async_add_entities(
+            FleetMowerEntity(entry.runtime_data, serial_number)
+            for serial_number in entry.runtime_data.data
+        )
+        return
+
     coordinator = entry.runtime_data.coordinator
     platform = entity_platform.async_get_current_platform()
     async_register_entity_services(platform)

@@ -5,6 +5,7 @@
         "@MTrab"
     ],
     "config_flow": true,
+    "dependencies": ["application_credentials"],
     "documentation": "https://github.com/MTrab/landroid_cloud",
     "integration_type": "device",
     "iot_class": "cloud_push",
@@ -13,7 +14,7 @@
         "pyworxcloud"
     ],
     "requirements": [
-        "pyworxcloud==6.5.0"
+        "pyworxcloud @ git+https://github.com/MTrab/pyworxcloud.git@cc73554a8b5dc8cbf83bd0d194225e4f1149c288"
     ],
     "version": "7.2.0"
 }

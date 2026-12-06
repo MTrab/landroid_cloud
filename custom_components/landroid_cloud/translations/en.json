@@ -3,11 +3,29 @@
     "step": {
       "user": {
         "title": "Connect to cloud services",
-        "description": "Enter your cloud credentials and select your cloud provider.",
+        "description": "Select your cloud provider. Enter the email and password for Worx, Kress or LandXcape. Kress Fleet signs in through Kress.",
         "data": {
           "email": "Email",
           "password": "Password",
           "cloud": "Cloud provider"
+        }
+      },
+      "fleet_authorize": {
+        "title": "Connect to Kress Fleet",
+        "description": "Add the OAuth client from the Kress developer portal under Application credentials in Home Assistant. Continue to sign in and grant access at Kress."
+      },
+      "fleet_account": {
+        "title": "Kress Fleet account",
+        "description": "Enter the numeric user ID of your own Kress Fleet account.",
+        "data": {
+          "fleet_user_id": "Kress user ID"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the new password for this account.",
+        "data": {
+          "password": "Password"
         }
       }
     },
@@ -17,11 +35,14 @@
       "too_many_requests": "Too many requests",
       "api_error": "Cloud API rejected the request",
       "timeout": "Connection timed out",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "fleet_access_denied": "This Kress account does not have access to the requested Fleet user.",
+      "no_mowers": "No activated mowers were found for this Kress user."
     },
     "abort": {
       "already_exists": "This account is already configured",
-      "already_in_progress": "Configuration flow is already in progress"
+      "already_in_progress": "Configuration flow is already in progress",
+      "wrong_account": "The selected Kress Fleet account does not match this entry."
     }
   },
   "selector": {
@@ -29,6 +50,7 @@
       "options": {
         "worx": "Worx",
         "kress": "Kress",
+        "kress_fleet": "Kress Fleet",
         "landxcape": "LandXcape"
       }
     },

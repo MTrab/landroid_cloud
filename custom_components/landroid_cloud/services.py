@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
+from homeassistant.components.lawn_mower import LawnMowerEntityFeature
 from homeassistant.helpers import config_validation as cv
 from homeassistant.exceptions import HomeAssistantError
 from pyworxcloud import ScheduleEntry, ScheduleModel
@@ -146,7 +148,11 @@ def _ensure_auto_schedule_enabled(entity: LandroidCloudMowerEntity) -> None:
 
 def async_register_entity_services(platform: EntityPlatform) -> None:
     """Register custom lawn mower entity services."""
-    platform.async_register_entity_service(
+    register = partial(
+        platform.async_register_entity_service,
+        required_features=[LawnMowerEntityFeature.START_MOWING],
+    )
+    register(
         SERVICE_OTS,
         {
             vol.Required(ATTR_BOUNDARY): bool,
@@ -156,7 +162,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_ots",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_SET_BORDER_CUT_SETTINGS,
         {
             vol.Required(ATTR_CUT_OVER_BORDER): bool,
@@ -185,12 +191,12 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         vol.Required(ATTR_DURATION): vol.All(vol.Coerce(int), vol.Range(min=0)),
         vol.Optional(ATTR_REASON, default="generic"): vol.In(EXCLUSION_REASONS),
     }
-    platform.async_register_entity_service(
+    register(
         SERVICE_ADD_SCHEDULE,
         add_schedule_schema,
         "_async_service_add_schedule",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_EDIT_SCHEDULE,
         {
             vol.Required(ATTR_CURRENT_DAY): vol.In(DAYS),
@@ -200,7 +206,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_edit_schedule",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_DELETE_SCHEDULE,
         {
             vol.Optional(ATTR_ALL_SCHEDULES): vol.Any(bool, None),
@@ -209,7 +215,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_delete_schedule",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_SET_NUTRITION,
         {
             vol.Required(ATTR_N): vol.All(vol.Coerce(int), vol.Range(min=0)),
@@ -218,12 +224,12 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_set_nutrition",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_CLEAR_NUTRITION,
         {},
         "_async_service_clear_nutrition",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_SET_EXCLUSION_DAY,
         {
             vol.Required(ATTR_DAY): vol.In(DAYS),
@@ -231,7 +237,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_set_exclusion_day",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_ADD_EXCLUSION_SCHEDULE,
         {
             vol.Required(ATTR_DAY): vol.In(DAYS),
@@ -239,7 +245,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_add_exclusion_schedule",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_EDIT_EXCLUSION_SCHEDULE,
         {
             vol.Required(ATTR_CURRENT_DAY): vol.In(DAYS),
@@ -249,7 +255,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
         },
         "_async_service_edit_exclusion_schedule",
     )
-    platform.async_register_entity_service(
+    register(
         SERVICE_DELETE_EXCLUSION_SCHEDULE,
         {
             vol.Required(ATTR_DAY): vol.In(DAYS),
