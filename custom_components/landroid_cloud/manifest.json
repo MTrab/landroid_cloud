@@ -14,7 +14,7 @@
         "pyworxcloud"
     ],
     "requirements": [
-        "pyworxcloud @ git+https://github.com/MTrab/pyworxcloud.git@cc73554a8b5dc8cbf83bd0d194225e4f1149c288"
+        "pyworxcloud@git+https://github.com/MTrab/pyworxcloud.git@cc73554a8b5dc8cbf83bd0d194225e4f1149c288"
     ],
     "version": "7.2.0"
 }
