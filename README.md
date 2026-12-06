@@ -63,8 +63,7 @@ Entities that can change mower settings go unavailable while the mower is offlin
 - Kress
 - LandXcape
 
-Fleet is not supported right now.
-The Fleet API is still in early alpha, so this integration does not expose Fleet devices or controls.
+Kress Fleet uses the official Kress Connect API. See [Fleet setup and supported features](docs/kress-fleet.md).
 
 ### Known limitations
 

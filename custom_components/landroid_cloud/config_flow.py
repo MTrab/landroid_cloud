@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
+from functools import partial
+import logging
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.config_entry_oauth2_flow import (
+    AbstractOAuth2FlowHandler,
+    async_oauth2_request,
+)
 from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig
 from pyworxcloud import WorxCloud
 from pyworxcloud.exceptions import (
@@ -14,26 +27,34 @@ from pyworxcloud.exceptions import (
     AuthorizationError,
     ForbiddenError,
     InternalServerError,
+    MowerListForbiddenError,
     NoConnectionError,
     NotFoundError,
     RequestError,
     ServiceUnavailableError,
     TooManyRequestsError,
 )
+from pyworxcloud.kress_fleet import CONTROL_SCOPES, KressFleetAPI, READ_SCOPES
 
+from .cloud import async_connect
 from .const import (
+    CloudProvider,
     CONF_CLOUD,
+    CONF_FLEET_USER_ID,
     DEFAULT_CLOUD,
     DOMAIN,
 )
+from .fleet import FLEET_REQUEST_ERRORS
+
+_LOGGER = logging.getLogger(__name__)
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_EMAIL): str,
-        vol.Required(CONF_PASSWORD): str,
+        vol.Optional(CONF_EMAIL): str,
+        vol.Optional(CONF_PASSWORD): str,
         vol.Required(CONF_CLOUD, default=DEFAULT_CLOUD): SelectSelector(
             SelectSelectorConfig(
-                options=["worx", "kress", "landxcape"],
+                options=[provider.value for provider in CloudProvider],
                 translation_key="cloud",
             )
         ),
@@ -66,12 +87,10 @@ async def _validate_input(user_input: dict[str, Any]) -> dict[str, Any]:
         user_input[CONF_CLOUD],
     )
 
-    try:
-        await cloud.authenticate()
-        connected = await cloud.connect()
-        if not connected:
-            return {"title": user_input[CONF_EMAIL], "device_count": 0}
+    if not await async_connect(cloud):
+        return {"title": user_input[CONF_EMAIL], "device_count": 0}
 
+    try:
         return {
             "title": f"{user_input[CONF_EMAIL]} ({user_input[CONF_CLOUD]})",
             "device_count": len(cloud.devices),
@@ -80,10 +99,21 @@ async def _validate_input(user_input: dict[str, Any]) -> dict[str, Any]:
         await cloud.disconnect()
 
 
-class LandroidCloudConfigFlow(ConfigFlow, domain=DOMAIN):
+class LandroidCloudConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     """Handle a config flow for Landroid Cloud."""
 
+    DOMAIN = DOMAIN
     VERSION = 2
+
+    @property
+    def logger(self) -> logging.Logger:
+        """Return the logger used by the OAuth flow."""
+        return _LOGGER
+
+    @property
+    def extra_authorize_data(self) -> dict[str, str]:
+        """Request the scopes required by Fleet polling and control tasks."""
+        return {"scope": " ".join((*READ_SCOPES, *CONTROL_SCOPES))}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -91,7 +121,17 @@ class LandroidCloudConfigFlow(ConfigFlow, domain=DOMAIN):
         """Handle the initial step."""
         errors: dict[str, str] = {}
 
-        if user_input is not None:
+        if (
+            user_input is not None
+            and user_input[CONF_CLOUD] == CloudProvider.KRESS_FLEET
+        ):
+            return await self.async_step_fleet_authorize()
+
+        if user_input is not None and not (
+            user_input.get(CONF_EMAIL) and user_input.get(CONF_PASSWORD)
+        ):
+            errors["base"] = "invalid_auth"
+        elif user_input is not None:
             unique_id = _target_unique_id(
                 user_input[CONF_EMAIL], user_input[CONF_CLOUD]
             )
@@ -100,6 +140,9 @@ class LandroidCloudConfigFlow(ConfigFlow, domain=DOMAIN):
 
             try:
                 info = await _validate_input(user_input)
+            except MowerListForbiddenError:
+                await self.async_set_unique_id(None)
+                return await self.async_step_fleet_authorize()
             except AuthorizationError:
                 errors["base"] = "invalid_auth"
             except TooManyRequestsError:
@@ -126,6 +169,129 @@ class LandroidCloudConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
         )
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        """Recover an existing entry using the appropriate login flow."""
+        if entry_data.get(CONF_CLOUD) == CloudProvider.KRESS_FLEET:
+            return await self.async_step_fleet_authorize()
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Renew the password for the existing legacy account."""
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            data = {**entry.data, **user_input}
+            data.setdefault(CONF_CLOUD, DEFAULT_CLOUD)
+            try:
+                await _validate_input(data)
+            except MowerListForbiddenError:
+                return await self.async_step_fleet_authorize()
+            except AuthorizationError:
+                errors["base"] = "invalid_auth"
+            except FLEET_REQUEST_ERRORS:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(entry, data=data)
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
+            errors=errors,
+        )
+
+    async def async_step_fleet_authorize(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Explain the Fleet login before opening the Kress consent screen."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="fleet_authorize", data_schema=vol.Schema({})
+            )
+        return await self.async_step_pick_implementation()
+
+    async def async_oauth_create_entry(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """Validate the OAuth account before creating or replacing an entry."""
+        self._fleet_data = {**data, CONF_CLOUD: CloudProvider.KRESS_FLEET}
+        if self.source == SOURCE_REAUTH:
+            entry = self._get_reauth_entry()
+            if CONF_FLEET_USER_ID in entry.data:
+                return await self.async_step_fleet_account(
+                    {CONF_FLEET_USER_ID: entry.data[CONF_FLEET_USER_ID]}
+                )
+        return await self.async_step_fleet_account()
+
+    async def async_step_fleet_account(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Verify the numeric user ID against the authorized Kress account."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            user_id = user_input[CONF_FLEET_USER_ID]
+            client = KressFleetAPI(
+                partial(async_oauth2_request, self.hass, self._fleet_data["token"])
+            )
+            try:
+                async with asyncio.timeout(60):
+                    mowers = await client.get_mowers(user_id)
+            except (AuthorizationError, ForbiddenError):
+                errors["base"] = "fleet_access_denied"
+            except FLEET_REQUEST_ERRORS:
+                errors["base"] = "cannot_connect"
+            else:
+                if mowers or self.source == SOURCE_REAUTH:
+                    return await self._async_save_fleet(user_id, set(mowers))
+                errors["base"] = "no_mowers"
+
+        return self.async_show_form(
+            step_id="fleet_account",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_FLEET_USER_ID): vol.All(
+                        vol.Coerce(int), vol.Range(min=1)
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    async def _async_save_fleet(
+        self, user_id: int, serials: set[str]
+    ) -> ConfigFlowResult:
+        """Save Fleet credentials while keeping a migrated config entry."""
+        data = {**self._fleet_data, CONF_FLEET_USER_ID: user_id}
+        unique_id = f"{CloudProvider.KRESS_FLEET}::{user_id}"
+        title = f"Kress Fleet ({user_id})"
+        if self.source == SOURCE_REAUTH:
+            entry = self._get_reauth_entry()
+            if entry.data.get(CONF_FLEET_USER_ID, user_id) != user_id:
+                return self.async_abort(reason="wrong_account")
+            if CONF_FLEET_USER_ID not in entry.data:
+                registry = dr.async_get(self.hass)
+                known_serials = {
+                    serial
+                    for device in dr.async_entries_for_config_entry(
+                        registry, entry.entry_id
+                    )
+                    for domain, serial in device.identifiers
+                    if domain == DOMAIN
+                }
+                if known_serials and known_serials.isdisjoint(serials):
+                    return self.async_abort(reason="wrong_account")
+            if _unique_id_conflicts(self.hass, entry, unique_id):
+                return self.async_abort(reason="already_exists")
+            return self.async_update_reload_and_abort(
+                entry, unique_id=unique_id, title=title, data=data
+            )
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=title, data=data)
+
+    @classmethod
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """Keep legacy account options available for password-based entries."""
+        return config_entry.data.get(CONF_CLOUD) != CloudProvider.KRESS_FLEET
 
     @staticmethod
     def async_get_options_flow(config_entry):

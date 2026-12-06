@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import LandroidBaseEntity, device_coordinates, device_supports_location
+from .fleet import FleetLocationEntity, KressFleetCoordinator
 
 
 async def async_setup_entry(
@@ -16,6 +17,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Landroid Cloud device tracker entities."""
+    if isinstance(entry.runtime_data, KressFleetCoordinator):
+        async_add_entities(
+            FleetLocationEntity(entry.runtime_data, serial_number)
+            for serial_number in entry.runtime_data.data
+        )
+        return
+
     coordinator = entry.runtime_data.coordinator
 
     async_add_entities(

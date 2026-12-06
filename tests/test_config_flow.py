@@ -23,7 +23,7 @@ def test_cloud_selector_uses_translated_labels() -> None:
 
     assert isinstance(selector, SelectSelector)
     assert selector.config["translation_key"] == "cloud"
-    assert selector.config["options"] == ["worx", "kress", "landxcape"]
+    assert selector.config["options"] == ["worx", "kress", "kress_fleet", "landxcape"]
 
 
 def test_abort_translation_covers_already_in_progress() -> None:

@@ -33,6 +33,7 @@ https://github.com/mtrab/landroid_cloud/issues
 """
 
 CONF_CLOUD = "cloud"
+CONF_FLEET_USER_ID = "fleet_user_id"
 CONF_COMMAND_TIMEOUT = "command_timeout"
 
 DEFAULT_CLOUD = "worx"
@@ -54,6 +55,7 @@ class CloudProvider(StrEnum):
 
     WORX = "worx"
     KRESS = "kress"
+    KRESS_FLEET = "kress_fleet"
     LANDXCAPE = "landxcape"
 
 

@@ -10,10 +10,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .fleet import KressFleetCoordinator
 
 TO_REDACT = {
     "email",
     "password",
+    "token",
     "access_token",
     "refresh_token",
     "user_id",
@@ -84,6 +86,13 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry."""
     del hass
     runtime_data = entry.runtime_data
+    if isinstance(runtime_data, KressFleetCoordinator):
+        return {
+            "domain": DOMAIN,
+            "cloud": "kress_fleet",
+            "mower_count": len(runtime_data.data),
+            "last_update_success": runtime_data.last_update_success,
+        }
 
     devices = {}
     for serial_number, device in runtime_data.coordinator.data.items():

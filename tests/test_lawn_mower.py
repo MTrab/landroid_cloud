@@ -3,7 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from homeassistant.components.lawn_mower import LawnMowerActivity
+from homeassistant.components.lawn_mower import (
+    LawnMowerActivity,
+    LawnMowerEntityFeature,
+)
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 from pyworxcloud import ScheduleEntry, ScheduleModel
@@ -1141,7 +1144,10 @@ async def test_async_setup_entry_registers_schedule_services(monkeypatch) -> Non
     registrations: list[tuple[str, dict, str]] = []
 
     class FakePlatform:
-        def async_register_entity_service(self, name, schema, method):
+        def async_register_entity_service(
+            self, name, schema, method, *, required_features
+        ):
+            assert required_features == [LawnMowerEntityFeature.PAUSE]
             registrations.append((name, schema, method))
 
     monkeypatch.setattr(
