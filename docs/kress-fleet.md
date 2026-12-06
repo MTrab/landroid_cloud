@@ -4,6 +4,8 @@ The integration uses the [official Kress Connect API, version 2026-09-01](https:
 
 ## Set up access
 
+For the shared client pilot, see [Shared Kress Fleet OAuth](kress-fleet-shared-oauth.md).
+
 1. Register an OAuth client in the [Kress developer portal](https://id.kress.com/developer). In its redirect URLs, register `https://my.home-assistant.io/redirect/oauth` if you use My Home Assistant. For instances without My Home Assistant, register the Home Assistant URL followed by `/auth/external/callback`.
 2. In Home Assistant, add the Kress client ID and secret under **Settings → Devices & services → Application credentials**, using **Landroid Cloud** as the integration.
 3. Add **Landroid Cloud**, choose **Kress Fleet**, and approve access at Kress. Enter the numeric user ID of your own Kress account when prompted. Kress's published API requires this ID for location discovery.

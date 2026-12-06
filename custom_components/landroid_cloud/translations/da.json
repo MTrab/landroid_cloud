@@ -12,7 +12,7 @@
       },
       "fleet_authorize": {
         "title": "Forbind til Kress Fleet",
-        "description": "Tilføj OAuth-klienten fra Kress’ udviklerportal under Applikationslegitimationsoplysninger i Home Assistant. Fortsæt for at logge ind og give adgang hos Kress."
+        "description": "Fortsæt for at logge ind og give adgang hos Kress. Hvis du bruger din egen OAuth-klient, skal den først tilføjes under Applikationslegitimationsoplysninger."
       },
       "fleet_account": {
         "title": "Kress Fleet-konto",
