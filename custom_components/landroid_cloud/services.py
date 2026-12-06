@@ -150,7 +150,7 @@ def async_register_entity_services(platform: EntityPlatform) -> None:
     """Register custom lawn mower entity services."""
     register = partial(
         platform.async_register_entity_service,
-        required_features=[LawnMowerEntityFeature.START_MOWING],
+        required_features=[LawnMowerEntityFeature.PAUSE],
     )
     register(
         SERVICE_OTS,

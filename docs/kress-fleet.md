@@ -10,6 +10,25 @@ The integration uses the [official Kress Connect API, version 2026-09-01](https:
 
 An existing Kress configuration that receives the [mower-list HTTP 403](https://github.com/MTrab/landroid_cloud/issues/1174) opens Fleet reauthentication. Complete the Kress consent screen from the Home Assistant repair notification. The integration updates the existing entry after it verifies the account against its known mower serials. Mower, battery and tracker entities keep their serial-based identities.
 
+## Control a mower
+
+Use the mower entity to **Start mowing** or **Dock**. Use **Stop mowing** to send the Fleet stop command. If an account was already authorized for reading, the first refused control command may prompt you to grant the additional permissions through reauthentication.
+
+For border cutting or selected zones, call `landroid_cloud.fleet_start_mowing`. For example:
+
+```yaml
+action: landroid_cloud.fleet_start_mowing
+target:
+  entity_id: lawn_mower.my_mower
+data:
+  border: true
+  zones:
+    - 1
+    - 8
+```
+
+Omit either field to leave that option to the mower. Zone identifiers follow the Fleet scheduler rules. Home Assistant waits for Kress to confirm the task before refreshing the mower state. If a command times out, check the mower before retrying.
+
 ## API requests
 
 - `https://id.kress.com/oauth/authorize` and `https://id.kress.com/oauth/token` provide authorization code login with S256 PKCE and token refresh. See the [authorization guide](https://docs.connect.kress-robotik.com/2026-09-01/docs/authorization/index.html).
@@ -17,4 +36,9 @@ An existing Kress configuration that receives the [mower-list HTTP 403](https://
 - `https://api.connect.kress-robotik.com/users/{user}/locations/{location}/product-items` lists activated mowers in each location.
 - `https://api.connect.kress-robotik.com/product-items/{product-item}` provides the mower's serial number and last reported status.
 
-Fleet control commands, maps, schedules, firmware updates and push updates are outside the initial implementation. To test against hardware, authorize an account in Fleet, compare mower activity and battery against the Fleet app, enable the tracker and check the reported position, then verify that an existing Kress entry with the same mower keeps its entity IDs after reauthentication.
+- `https://api.connect.kress-robotik.com/product-items/{product-item}/tasks` submits a control command.
+- `https://api.connect.kress-robotik.com/product-items/{product-item}/tasks/{task}` reports the command outcome.
+
+Maps, schedules, firmware updates and push updates are outside the current implementation.
+
+To test against hardware, authorize a Fleet account, compare the state and position with the Fleet app, then verify start, stop and dock. On a mower that supports them, check border cutting and selected zones separately. Verify that a migrated Kress entry keeps its existing entity IDs.

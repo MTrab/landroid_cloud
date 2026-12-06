@@ -13,6 +13,7 @@ from pyworxcloud import DeviceCapability
 
 from .commands import async_run_cloud_command
 from .entity import LandroidBaseEntity
+from .fleet import FleetStopButton, KressFleetCoordinator
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -53,6 +54,12 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Landroid Cloud button entities."""
+    if isinstance(entry.runtime_data, KressFleetCoordinator):
+        async_add_entities(
+            FleetStopButton(entry.runtime_data, serial_number)
+            for serial_number in entry.runtime_data.data
+        )
+        return
     coordinator = entry.runtime_data.coordinator
     entities: list[LandroidButton] = []
 

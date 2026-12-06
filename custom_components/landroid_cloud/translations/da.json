@@ -286,6 +286,20 @@
           "description": "Brug denne hvis den valgte dag har mere end én eksklusionspost, og du skal vælge den rigtige via starttid."
         }
       }
+    },
+    "fleet_start_mowing": {
+      "name": "Start Fleet-klipning",
+      "description": "Start en Kress Fleet-klipper med valgfri kantklipning eller valgte zoner.",
+      "fields": {
+        "border": {
+          "name": "Klip kanten",
+          "description": "Om klipperen skal klippe kanten af plænen."
+        },
+        "zones": {
+          "name": "Zoner",
+          "description": "Id’er for de Fleet-zoner, der skal klippes."
+        }
+      }
     }
   },
   "device_automation": {
@@ -484,6 +498,9 @@
       },
       "reset_battery_cycles": {
         "name": "Nulstil battericyklusser"
+      },
+      "fleet_stop": {
+        "name": "Stop klipning"
       }
     },
     "number": {
@@ -559,6 +576,29 @@
           "rain_delayed": "Regnforsinkelse"
         }
       }
+    }
+  },
+  "exceptions": {
+    "fleet_mower_unavailable": {
+      "message": "Kress Fleet-klipperen er utilgængelig."
+    },
+    "fleet_command_auth": {
+      "message": "Kress Fleet gav ikke tilladelse til at styre denne klipper."
+    },
+    "fleet_command_busy": {
+      "message": "Kress Fleet behandler allerede en kommando til denne klipper."
+    },
+    "fleet_mower_offline": {
+      "message": "Kress Fleet-klipperen er offline."
+    },
+    "fleet_command_failed": {
+      "message": "Kress Fleet meldte, at kommandoen mislykkedes."
+    },
+    "fleet_command_unconfirmed": {
+      "message": "Kress Fleet kunne ikke bekræfte kommandoen. Tjek klipperen, før du prøver igen."
+    },
+    "fleet_mower_required": {
+      "message": "Vælg en Kress Fleet-klipper til denne handling."
     }
   }
 }

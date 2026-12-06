@@ -450,3 +450,17 @@ delete_exclusion_schedule:
       example: "09:00"
       selector:
         text:
+fleet_start_mowing:
+  target:
+    entity:
+      integration: landroid_cloud
+      domain: lawn_mower
+  fields:
+    border:
+      example: true
+      selector:
+        boolean:
+    zones:
+      example: [1, 8]
+      selector:
+        object:

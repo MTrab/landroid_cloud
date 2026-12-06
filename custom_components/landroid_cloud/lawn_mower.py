@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
+import voluptuous as vol
 from homeassistant.components.lawn_mower import (
     LawnMowerActivity,
     LawnMowerEntity,
@@ -11,14 +12,18 @@ from homeassistant.components.lawn_mower import (
     LawnMowerEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers import entity_platform
+from pyworxcloud.kress_fleet import FleetCommand
 
 from .commands import async_run_cloud_command
 from .entity import LandroidBaseEntity, device_location_attributes
 from .fleet import FleetMowerEntity, KressFleetCoordinator
 from .const import (
+    DOMAIN,
     MOWER_STATE_EDGECUT,
     MOWER_STATE_ESCAPED_DIGITAL_FENCE,
     MOWER_STATE_IDLE,
@@ -93,6 +98,21 @@ STATUS_ACTIVITY_MAP: Final[dict[int, str]] = {
 MOWER_DESCRIPTION: Final = LawnMowerEntityEntityDescription(
     key="mower", translation_key="mower"
 )
+SERVICE_FLEET_START_MOWING = "fleet_start_mowing"
+
+
+async def _async_fleet_start_mowing(entity: LawnMowerEntity, call: ServiceCall) -> None:
+    """Start a Fleet mower with optional border and zone settings."""
+    if not isinstance(entity, FleetMowerEntity):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="fleet_mower_required"
+        )
+    await entity.coordinator.async_send_command(
+        entity.serial_number,
+        FleetCommand.START,
+        border=call.data.get("border"),
+        zones=call.data.get("zones"),
+    )
 
 
 async def async_setup_entry(
@@ -102,6 +122,16 @@ async def async_setup_entry(
 ) -> None:
     """Set up Landroid Cloud lawn mower entities."""
     if isinstance(entry.runtime_data, KressFleetCoordinator):
+        platform = entity_platform.async_get_current_platform()
+        platform.async_register_entity_service(
+            SERVICE_FLEET_START_MOWING,
+            {
+                vol.Optional("border"): cv.boolean,
+                vol.Optional("zones"): vol.All([int], vol.Length(min=1)),
+            },
+            _async_fleet_start_mowing,
+            required_features=[LawnMowerEntityFeature.START_MOWING],
+        )
         async_add_entities(
             FleetMowerEntity(entry.runtime_data, serial_number)
             for serial_number in entry.runtime_data.data

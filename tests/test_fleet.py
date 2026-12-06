@@ -6,12 +6,20 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from homeassistant.components.application_credentials import ClientCredential
-from homeassistant.components.lawn_mower import LawnMowerActivity
+from homeassistant.components.lawn_mower import (
+    LawnMowerActivity,
+    LawnMowerEntityFeature,
+)
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
-from pyworxcloud.exceptions import MowerListForbiddenError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    HomeAssistantError,
+    ServiceValidationError,
+)
+from pyworxcloud.exceptions import ForbiddenError, MowerListForbiddenError
+from pyworxcloud.kress_fleet import FleetCommand, FleetTaskBusy
 
 from custom_components import landroid_cloud
 from custom_components.landroid_cloud import application_credentials, config_flow
@@ -20,13 +28,17 @@ from custom_components.landroid_cloud.fleet import (
     FleetBatteryEntity,
     FleetLocationEntity,
     FleetMowerEntity,
+    FleetStopButton,
+    KressFleetCoordinator,
 )
+
+from custom_components.landroid_cloud.lawn_mower import _async_fleet_start_mowing
 
 SERIAL = "01234567890123456789"
 
 
 @pytest.mark.asyncio
-async def test_fleet_authorize_url_uses_pkce_and_read_only_scopes(tmp_path):
+async def test_fleet_authorize_url_uses_pkce_and_fleet_scopes(tmp_path):
     """Use Home Assistant's callback and keep the client secret off the URL."""
     hass = HomeAssistant(str(tmp_path))
     hass.config.components.add("my")
@@ -47,6 +59,8 @@ async def test_fleet_authorize_url_uses_pkce_and_read_only_scopes(tmp_path):
         "api:locations:list",
         "api:product_items:list",
         "api:product_items:view",
+        "api:product_items:control",
+        "api:product_items:ping",
     }
     assert "client_secret" not in query
 
@@ -172,8 +186,8 @@ async def test_fleet_migration_reuses_entry_only_for_matching_mowers(
         flow.async_update_reload_and_abort.assert_not_called()
 
 
-def test_fleet_entities_reuse_legacy_ids_and_only_offer_reading():
-    """Report the documented Fleet state without exposing mower commands."""
+def test_fleet_entities_reuse_legacy_ids_and_expose_supported_controls():
+    """Expose start and dock using the existing mower entity ID."""
     coordinator = SimpleNamespace(
         last_update_success=True,
         data={
@@ -197,7 +211,9 @@ def test_fleet_entities_reuse_legacy_ids_and_only_offer_reading():
 
     assert mower.unique_id == f"{SERIAL}_mower"
     assert mower.activity == LawnMowerActivity.DOCKED
-    assert not mower.supported_features
+    assert mower.supported_features == (
+        LawnMowerEntityFeature.START_MOWING | LawnMowerEntityFeature.DOCK
+    )
     assert mower.device_info["identifiers"] == {("landroid_cloud", SERIAL)}
     assert battery.unique_id == f"{SERIAL}_battery"
     assert battery.native_value == 75
@@ -208,3 +224,65 @@ def test_fleet_entities_reuse_legacy_ids_and_only_offer_reading():
     )
     coordinator.data.clear()
     assert not mower.available and not battery.available and not location.available
+
+
+@pytest.mark.asyncio
+async def test_fleet_entities_send_supported_commands_and_options():
+    """Native actions, the stop button and the Fleet service use the same client."""
+    send = AsyncMock()
+    coordinator = SimpleNamespace(async_send_command=send)
+    mower = FleetMowerEntity(coordinator, SERIAL)
+    stop = FleetStopButton(coordinator, SERIAL)
+    await mower.async_start_mowing()
+    await mower.async_dock()
+    await stop.async_press()
+    await _async_fleet_start_mowing(
+        mower, SimpleNamespace(data={"border": True, "zones": [1, 8]})
+    )
+    assert send.await_args_list == [
+        ((SERIAL, FleetCommand.START), {}),
+        ((SERIAL, FleetCommand.HOME), {}),
+        ((SERIAL, FleetCommand.STOP), {}),
+        ((SERIAL, FleetCommand.START), {"border": True, "zones": [1, 8]}),
+    ]
+    with pytest.raises(ServiceValidationError):
+        await _async_fleet_start_mowing(object(), SimpleNamespace(data={}))
+
+
+@pytest.mark.parametrize(
+    ("error", "translation_key", "reauth"),
+    [
+        (None, None, False),
+        (ForbiddenError, "fleet_command_auth", True),
+        (FleetTaskBusy, "fleet_command_busy", False),
+        (TimeoutError, "fleet_command_unconfirmed", False),
+    ],
+)
+@pytest.mark.asyncio
+async def test_fleet_command_refreshes_only_on_success(error, translation_key, reauth):
+    """Refresh after success and surface command errors without resubmitting."""
+    coordinator = SimpleNamespace(
+        data={SERIAL: {"product_item": {"uuid": "fixture-product"}}},
+        command_timeout=30.0,
+        session=SimpleNamespace(async_ensure_token_valid=AsyncMock(), token={}),
+        client=SimpleNamespace(execute_command=AsyncMock(side_effect=error)),
+        async_request_refresh=AsyncMock(),
+        config_entry=SimpleNamespace(async_start_reauth=MagicMock()),
+        hass=object(),
+    )
+    if error is None:
+        await KressFleetCoordinator.async_send_command(
+            coordinator, SERIAL, FleetCommand.HOME
+        )
+        coordinator.async_request_refresh.assert_awaited_once()
+    else:
+        with pytest.raises(HomeAssistantError) as raised:
+            await KressFleetCoordinator.async_send_command(
+                coordinator, SERIAL, FleetCommand.HOME
+            )
+        assert raised.value.translation_key == translation_key
+        coordinator.async_request_refresh.assert_not_awaited()
+    coordinator.client.execute_command.assert_awaited_once_with(
+        "fixture-product", FleetCommand.HOME, border=None, zones=None, timeout=30.0
+    )
+    assert coordinator.config_entry.async_start_reauth.call_count == int(reauth)

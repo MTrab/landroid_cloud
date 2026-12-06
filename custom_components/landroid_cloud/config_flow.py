@@ -34,7 +34,7 @@ from pyworxcloud.exceptions import (
     ServiceUnavailableError,
     TooManyRequestsError,
 )
-from pyworxcloud.kress_fleet import KressFleetAPI, READ_SCOPES
+from pyworxcloud.kress_fleet import CONTROL_SCOPES, KressFleetAPI, READ_SCOPES
 
 from .cloud import async_connect
 from .const import (
@@ -112,8 +112,8 @@ class LandroidCloudConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
     @property
     def extra_authorize_data(self) -> dict[str, str]:
-        """Request only the scopes required by Fleet polling."""
-        return {"scope": " ".join(READ_SCOPES)}
+        """Request the scopes required by Fleet polling and control tasks."""
+        return {"scope": " ".join((*READ_SCOPES, *CONTROL_SCOPES))}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

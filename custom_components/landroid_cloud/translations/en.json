@@ -292,6 +292,20 @@
           "description": "Use this if the selected day has more than one exclusion schedule and you need to choose one by time."
         }
       }
+    },
+    "fleet_start_mowing": {
+      "name": "Start Fleet mowing",
+      "description": "Start a Kress Fleet mower with optional border cutting or selected zones.",
+      "fields": {
+        "border": {
+          "name": "Cut border",
+          "description": "Whether the mower should cut the lawn border."
+        },
+        "zones": {
+          "name": "Zones",
+          "description": "IDs of the Fleet zones to mow."
+        }
+      }
     }
   },
   "device_automation": {
@@ -493,6 +507,9 @@
       },
       "reset_battery_cycles": {
         "name": "Reset battery cycles"
+      },
+      "fleet_stop": {
+        "name": "Stop mowing"
       }
     },
     "number": {
@@ -568,6 +585,29 @@
           "rain_delayed": "Rain delayed"
         }
       }
+    }
+  },
+  "exceptions": {
+    "fleet_mower_unavailable": {
+      "message": "The Kress Fleet mower is unavailable."
+    },
+    "fleet_command_auth": {
+      "message": "Kress Fleet did not grant permission to control this mower."
+    },
+    "fleet_command_busy": {
+      "message": "Kress Fleet is already processing a command for this mower."
+    },
+    "fleet_mower_offline": {
+      "message": "The Kress Fleet mower is offline."
+    },
+    "fleet_command_failed": {
+      "message": "Kress Fleet reported that the command failed."
+    },
+    "fleet_command_unconfirmed": {
+      "message": "Kress Fleet could not confirm the command. Check the mower before retrying."
+    },
+    "fleet_mower_required": {
+      "message": "Select a Kress Fleet mower for this action."
     }
   }
 }

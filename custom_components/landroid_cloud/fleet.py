@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
-from functools import partial
 import logging
 from typing import Any
 
 from aiohttp import ClientError
+from homeassistant.components.button import ButtonEntity
 from homeassistant.components.device_tracker import SourceType, TrackerEntity
-from homeassistant.components.lawn_mower import LawnMowerActivity, LawnMowerEntity
+from homeassistant.components.lawn_mower import (
+    LawnMowerActivity,
+    LawnMowerEntity,
+    LawnMowerEntityFeature,
+)
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -23,6 +27,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
+    HomeAssistantError,
     OAuth2TokenRequestReauthError,
 )
 from homeassistant.helpers.config_entry_oauth2_flow import (
@@ -45,16 +50,33 @@ from pyworxcloud.exceptions import (
     InternalServerError,
     NoConnectionError,
     NotFoundError,
+    OfflineError,
     RequestError,
     ServiceUnavailableError,
     TooManyRequestsError,
 )
-from pyworxcloud.kress_fleet import KressFleetAPI
+from pyworxcloud.kress_fleet import (
+    CONTROL_SCOPES,
+    FleetCommand,
+    FleetTaskBusy,
+    FleetTaskFailed,
+    KressFleetAPI,
+)
 
-from .const import CONF_FLEET_USER_ID, DOMAIN
+from .const import (
+    CONF_COMMAND_TIMEOUT,
+    CONF_FLEET_USER_ID,
+    DEFAULT_COMMAND_TIMEOUT,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
-FLEET_PLATFORMS = [Platform.LAWN_MOWER, Platform.SENSOR, Platform.DEVICE_TRACKER]
+FLEET_PLATFORMS = [
+    Platform.LAWN_MOWER,
+    Platform.SENSOR,
+    Platform.DEVICE_TRACKER,
+    Platform.BUTTON,
+]
 FLEET_REQUEST_ERRORS = (
     APIError,
     APIException,
@@ -106,16 +128,23 @@ class KressFleetCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         )
         self.session = session
         self.user_id = entry.data[CONF_FLEET_USER_ID]
+        self.client = KressFleetAPI(self._async_request)
+        self.command_timeout = entry.options.get(
+            CONF_COMMAND_TIMEOUT, DEFAULT_COMMAND_TIMEOUT
+        )
+
+    async def _async_request(self, method: str, url: str, **kwargs: Any) -> Any:
+        """Use the current access token for discovery and commands."""
+        return await async_oauth2_request(
+            self.hass, self.session.token, method, url, **kwargs
+        )
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         """Fetch current data or tell Home Assistant to reauthenticate."""
         try:
             async with asyncio.timeout(60):
                 await self.session.async_ensure_token_valid()
-                client = KressFleetAPI(
-                    partial(async_oauth2_request, self.hass, self.session.token)
-                )
-                return await client.get_mowers(self.user_id)
+                return await self.client.get_mowers(self.user_id)
         except (
             AuthorizationError,
             ForbiddenError,
@@ -126,6 +155,67 @@ class KressFleetCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             raise
         except (*FLEET_REQUEST_ERRORS, ClientError) as err:
             raise UpdateFailed("Kress Fleet update failed") from err
+
+    async def async_send_command(
+        self,
+        serial_number: str,
+        command: FleetCommand,
+        *,
+        border: bool | None = None,
+        zones: list[int] | None = None,
+    ) -> None:
+        """Execute a Fleet task and refresh mower data after confirmation."""
+        product = ((self.data or {}).get(serial_number) or {}).get("product_item") or {}
+        product_id = product.get("uuid")
+        if not isinstance(product_id, str):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_mower_unavailable"
+            )
+        try:
+            async with asyncio.timeout(self.command_timeout):
+                await self.session.async_ensure_token_valid()
+                await self.client.execute_command(
+                    product_id,
+                    command,
+                    border=border,
+                    zones=zones,
+                    timeout=self.command_timeout,
+                )
+        except (
+            AuthorizationError,
+            ConfigEntryAuthFailed,
+            OAuth2TokenRequestReauthError,
+        ) as err:
+            self.config_entry.async_start_reauth(self.hass)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_command_auth"
+            ) from err
+        except ForbiddenError as err:
+            scope = self.session.token.get("scope")
+            if not isinstance(scope, str) or not set(CONTROL_SCOPES).issubset(
+                scope.split()
+            ):
+                self.config_entry.async_start_reauth(self.hass)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_command_auth"
+            ) from err
+        except FleetTaskBusy as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_command_busy"
+            ) from err
+        except OfflineError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_mower_offline"
+            ) from err
+        except FleetTaskFailed as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_command_failed"
+            ) from err
+        except (*FLEET_REQUEST_ERRORS, ClientError, ValueError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fleet_command_unconfirmed"
+            ) from err
+        await self.async_request_refresh()
 
 
 async def async_setup_fleet(
@@ -193,9 +283,12 @@ class FleetEntity(CoordinatorEntity[KressFleetCoordinator]):
 
 
 class FleetMowerEntity(FleetEntity, LawnMowerEntity):
-    """Read-only mower activity reported by Kress Fleet."""
+    """Mower activity and controls for Kress Fleet."""
 
     _attr_name = None
+    _attr_supported_features = (
+        LawnMowerEntityFeature.START_MOWING | LawnMowerEntityFeature.DOCK
+    )
 
     def __init__(self, coordinator: KressFleetCoordinator, serial_number: str) -> None:
         """Initialize the mower entity."""
@@ -207,6 +300,31 @@ class FleetMowerEntity(FleetEntity, LawnMowerEntity):
         if self.status.get("state_is_error"):
             return LawnMowerActivity.ERROR
         return FLEET_ACTIVITY.get(self.status.get("state"))
+
+    async def async_start_mowing(self) -> None:
+        """Start mowing with the mower's default options."""
+        await self.coordinator.async_send_command(
+            self.serial_number, FleetCommand.START
+        )
+
+    async def async_dock(self) -> None:
+        """Send the mower to its charging station."""
+        await self.coordinator.async_send_command(self.serial_number, FleetCommand.HOME)
+
+
+class FleetStopButton(FleetEntity, ButtonEntity):
+    """Stop a Kress Fleet mower."""
+
+    _attr_translation_key = "fleet_stop"
+    _attr_icon = "mdi:stop"
+
+    def __init__(self, coordinator: KressFleetCoordinator, serial_number: str) -> None:
+        """Initialize the stop button."""
+        super().__init__(coordinator, serial_number, "fleet_stop")
+
+    async def async_press(self) -> None:
+        """Send the documented stop command."""
+        await self.coordinator.async_send_command(self.serial_number, FleetCommand.STOP)
 
 
 class FleetBatteryEntity(FleetEntity, SensorEntity):

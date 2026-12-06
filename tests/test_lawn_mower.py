@@ -1147,7 +1147,7 @@ async def test_async_setup_entry_registers_schedule_services(monkeypatch) -> Non
         def async_register_entity_service(
             self, name, schema, method, *, required_features
         ):
-            assert required_features == [LawnMowerEntityFeature.START_MOWING]
+            assert required_features == [LawnMowerEntityFeature.PAUSE]
             registrations.append((name, schema, method))
 
     monkeypatch.setattr(
