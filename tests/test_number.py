@@ -70,7 +70,7 @@ def test_time_extension_is_configuration_entity() -> None:
     assert description.entity_category is EntityCategory.CONFIG
     assert description.native_min_value == -100
     assert description.native_max_value == 100
-    assert description.native_step == 10
+    assert description.native_step == 1
 
 
 def test_torque_is_configuration_entity() -> None:
